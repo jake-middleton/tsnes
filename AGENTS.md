@@ -188,7 +188,7 @@ part"), slogans, and words that only add weight.
   task.
 - Commit and push only when asked, and never push to `main`. Changes get there
   through a pull request, which a person reviews and merges. **Every merge
-  into `main` publishes the site.**
+  into `main` publishes the site**, once all tests have passed there.
 - No `Co-Authored-By` or "Generated with" lines in commits and pull requests.
   The README says how the project is made.
 - If a change makes a README or a doc wrong, fix it in the same change, in both

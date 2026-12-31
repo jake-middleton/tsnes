@@ -113,7 +113,7 @@ Continue を押すと、途中でページが閉じられていても、続き�
 
 ## 公開のしかた
 
-`main` にプッシュするたびに、[pages.yml](.github/workflows/pages.yml) がビルドし、GitHub Pages に公開します。フォークで使う場合は、先に Settings → Pages → Source を "GitHub Actions" にしてください。ROM が公開されることはありません。
+`main` にプッシュするたびに、[pages.yml](.github/workflows/pages.yml) がテストしてビルドし、GitHub Pages に公開します。テストが 1 つでも失敗すると、何も公開されません。フォークで使う場合は、先に Settings → Pages → Source を "GitHub Actions" にしてください。ROM が公開されることはありません。
 
 ## クレジット
 
