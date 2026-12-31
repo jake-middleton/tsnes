@@ -24,13 +24,19 @@ COMMIT=e3097d88d428752736b949d94c094d5da50f0db6
 BASE="https://raw.githubusercontent.com/SingleStepTests/ARM7TDMI/$COMMIT/v1"
 
 fetch() {
+  # Without this, a failed download would leave an empty file that counts as done.
+  # これがないと、ダウンロードに失敗したとき、空のファイルが完了扱いで残る。
+  set -o pipefail
   local out="roms/arm7tdmi/v1/$1.gz"
   [ -s "$out" ] && return 0
   curl -fsSL --retry 3 "$BASE/$1" | gzip -1 > "$out.tmp" && mv "$out.tmp" "$out"
 }
 export -f fetch; export BASE
 
-curl -fsSL --retry 3 "https://api.github.com/repos/SingleStepTests/ARM7TDMI/git/trees/$COMMIT?recursive=1" \
+# With GITHUB_TOKEN set, as in GitHub Actions, the API allows more requests.
+# GITHUB_TOKEN があると（GitHub Actions など）、API に送れるリクエストが増える。
+curl -fsSL --retry 3 ${GITHUB_TOKEN:+-H "Authorization: Bearer $GITHUB_TOKEN"} \
+  "https://api.github.com/repos/SingleStepTests/ARM7TDMI/git/trees/$COMMIT?recursive=1" \
   | grep -o '"path": "v1/[^"]*\.json\.bin"' \
   | sed 's/"path": "v1\///;s/"$//' \
   | xargs -P 6 -I {} bash -c 'fetch "$@"' _ {}

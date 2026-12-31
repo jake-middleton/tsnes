@@ -64,6 +64,9 @@ npm test                        # about 3,900 tests, no browser needed
 
 The GameCube's tests need no downloads.
 
+GitHub runs all of them for every pull request, and again after each commit to
+it: [tests.yml](.github/workflows/tests.yml).
+
 ## Features
 
 These sit above the common [`Machine`](src/cores/machine.ts) interface, so

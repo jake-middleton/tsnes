@@ -18,6 +18,9 @@ mkdir -p roms/65816/v1
 BASE="https://raw.githubusercontent.com/SingleStepTests/65816/main/v1"
 
 fetch() {
+  # Without this, a failed download would leave an empty file that counts as done.
+  # これがないと、ダウンロードに失敗したとき、空のファイルが完了扱いで残る。
+  set -o pipefail
   local name="$1"
   local out="roms/65816/v1/$name.gz"
   [ -s "$out" ] && return 0

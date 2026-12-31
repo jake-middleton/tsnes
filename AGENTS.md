@@ -43,6 +43,11 @@ The tests need downloads: `npm run download-roms` (NES), `download-65816`,
 themselves if their files are missing**, so a green run with skipped suites
 proves nothing about those.
 
+GitHub runs all tests for every pull request (`.github/workflows/tests.yml`). That
+run fails if a test was skipped, except for those listed with a reason in
+`tests/skipped-reporter.ts`. A new download script named
+`scripts/download-*.sh` is picked up by itself.
+
 Tools for debugging:
 
 ```sh
