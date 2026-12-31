@@ -182,9 +182,10 @@ the end of the address force either layout.
 
 ## Deploying
 
-Every push to `main` is built and published to GitHub Pages by
-[pages.yml](.github/workflows/pages.yml). In a fork, first set Settings →
-Pages → Source to "GitHub Actions". ROMs are never published.
+Every push to `main` is tested, built and published to GitHub Pages by
+[pages.yml](.github/workflows/pages.yml). If a test fails, nothing is published.
+In a fork, first set Settings → Pages → Source to "GitHub Actions". ROMs are
+never published.
 
 ## Credits
 

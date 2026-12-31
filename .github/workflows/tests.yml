@@ -1,5 +1,6 @@
 # Run all tests for every pull request: when it is opened, and again after every
 # commit pushed to it. The result is shown at the bottom of the pull request.
+# For main, pages.yml runs them before it publishes the site.
 #
 # This is code by other people, so it gets nothing worth stealing: the token can
 # only read, and for pull requests from forks GitHub leaves out all secrets.
@@ -7,7 +8,7 @@
 #
 # すべてのプルリクエストで、全部のテストを実行する。プルリクエストが作られたとき
 # と、そこにコミットがプッシュされるたびに動く。結果はプルリクエストの下部に表示
-# される。
+# される。main では、pages.yml がサイトを公開する前に実行する。
 #
 # 動かすのは他人のコードなので、盗まれて困るものは渡さない。トークンでできるのは
 # 読み取りだけで、フォークからのプルリクエストには、GitHub はシークレットを一切
@@ -17,13 +18,14 @@ name: Tests
 
 on:
   pull_request:
-  # Also for main: a pull request can use the cache of main, but not that of
-  # another pull request. Without this, each would download the test ROMs again.
-  # main でも実行する。プルリクエストは main のキャッシュを使えるが、ほかのプル
-  # リクエストのキャッシュは使えない。これがないと、毎回テスト ROM をダウンロード
-  # し直すことになる。
-  push:
-    branches: [main]
+  # Lets pages.yml call this for main. That also fills the cache of main, which pull
+  # requests can use, unlike that of another pull request. Without it, each would
+  # download the test ROMs again.
+  # pages.yml が main のために呼び出せるようにする。このとき main のキャッシュも
+  # 作られる。プルリクエストは main のキャッシュを使えるが、ほかのプルリクエストの
+  # キャッシュは使えない。これがないと、毎回テスト ROM をダウンロードし直すことに
+  # なる。
+  workflow_call:
 
 permissions:
   contents: read

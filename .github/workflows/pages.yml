@@ -1,4 +1,5 @@
-# Build and publish to GitHub Pages on every push to main.
+# Test, build and publish to GitHub Pages on every push to main. If a test fails,
+# nothing is published, and the site stays as it was.
 # One-time setup: repo Settings → Pages → Source: "GitHub Actions".
 #
 # A repository has only one site, and each deployment replaces all of it. So
@@ -10,7 +11,8 @@
 # No game data is published: ROMs are gitignored, and the ALTTP tracker
 # decodes its icons and maps from the ROM the visitor loads.
 #
-# main にプッシュされるたびにビルドし、GitHub Pages に公開する。最初に 1 回だけ、
+# main にプッシュされるたびにテストしてビルドし、GitHub Pages に公開する。テストが
+# 1 つでも失敗したら何も公開せず、サイトは元のまま残る。最初に 1 回だけ、
 # リポジトリの Settings → Pages → Source を "GitHub Actions" にしておく。
 #
 # 1 つのリポジトリが持てるサイトは 1 つだけで、公開のたびに全体が置き換わる。
@@ -43,15 +45,24 @@ env:
   PREVIEWS: ""
 
 jobs:
+  # All of tests.yml, as one job of this workflow.
+  # tests.yml の全体を、このワークフローの 1 つのジョブとして実行する。
+  tests:
+    name: Tests
+    uses: ./.github/workflows/tests.yml
+
   deploy:
+    needs: tests
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # Without a "ref", this is the commit that was tested. "ref: main" could be a
+      # newer one, pushed while the tests were running.
+      # "ref" を書かなければ、テストしたのと同じコミットになる。"ref: main" だと、
+      # テスト中にプッシュされた、もっと新しいコミットになることがある。
       - uses: actions/checkout@v4
-        with:
-          ref: main # also if it was started from another branch / 別のブランチから実行した場合も main
       - uses: actions/setup-node@v4
         with:
           node-version: 22
