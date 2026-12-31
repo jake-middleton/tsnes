@@ -40,7 +40,7 @@ and wrote down what they found: see [Credits](#credits).
 
 ## Quick start
 
-Needs Node 22 or newer.
+Needs Node 22 or newer, and Node 24 or newer for the tests.
 
 ```sh
 npm install
