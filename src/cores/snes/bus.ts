@@ -410,12 +410,14 @@ export class SBus implements Bus65816 {
       }
       return -1;
     }
-    // HiROM/ExHiROM: 64 KiB banks at $40-7D / $C0-FF; the $00-3F upper
-    // halves mirror them.
-    // HiROM/ExHiROM: $40-7D / $C0-FF に 64 KiB のバンクがある。$00-3F の上位
-    // 半分はそのミラー。
+    // HiROM/ExHiROM: 64 KiB banks at $40-$7F / $C0-$FF; the $00-$3F upper
+    // halves mirror them. $7E/$7F are work RAM and are decoded before the
+    // cartridge sees the address.
+    // HiROM/ExHiROM: $40-$7F / $C0-$FF に 64 KiB のバンクがある。$00-$3F の
+    // 上位半分はそのミラー。$7E/$7F はワーク RAM で、カートリッジに届く前に
+    // デコードされる。
     const hb = bank & 0x7f;
-    if (hb >= 0x40 && hb <= 0x7d) {
+    if (hb >= 0x40 && hb <= 0x7f) {
       return cart.rom[(((hb - 0x40) << 16) | off) % cart.rom.length];
     }
     if (off >= 0x8000) {

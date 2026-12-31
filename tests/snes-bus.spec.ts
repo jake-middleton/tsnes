@@ -62,6 +62,45 @@ function buildRom(code: number[], opts: { sram?: boolean } = {}): Uint8Array {
   return rom;
 }
 
+/**
+ * Build a 4 MiB HiROM image whose 32 KiB pages each hold a marker: the high
+ * byte of the page's file offset, with bit 7 set in the upper half of a
+ * 64 KiB bank. Bank $FD:1234 therefore reads $3D and $FE:9234 reads $BE.
+ *
+ * 4 MiB の HiROM イメージを作る。各 32 KiB ページには、ファイル内の位置の上位
+ * バイトを入れる。64 KiB バンクの上位半分では bit 7 を立てる。したがって
+ * バンク $FD:1234 は $3D、$FE:9234 は $BE を返す。
+ */
+function buildHiRom4MB(): Uint8Array {
+  const rom = new Uint8Array(0x400000);
+  for (let page = 0; page < rom.length / 0x8000; page++) {
+    rom.fill(
+      (page >> 1) | ((page & 1) << 7),
+      page * 0x8000,
+      (page + 1) * 0x8000,
+    );
+  }
+  const h = 0xffb0;
+  const title = "TSNES HIROM TEST     ";
+  for (let i = 0; i < 21; i++) rom[h + 0x10 + i] = title.charCodeAt(i);
+  rom[h + 0x25] = 0x21; // mode: HiROM, slow / モード: HiROM、低速
+  rom[h + 0x26] = 0x00; // chipset: ROM only / チップ構成: ROM のみ
+  rom[h + 0x27] = 0x0c; // 4 MiB / 4 MiB
+  rom[h + 0x28] = 0x00; // no SRAM / SRAM なし
+  rom[h + 0x2c] = 0xff; // checksum complement / チェックサムの補数
+  rom[h + 0x2d] = 0xff;
+  rom[h + 0x2e] = 0x00; // checksum / チェックサム
+  rom[h + 0x2f] = 0x00;
+  const vec = (off: number, v: number) => {
+    rom[h + off] = v & 0xff;
+    rom[h + off + 1] = v >> 8;
+  };
+  vec(0x4a, 0x8000); // NMI
+  vec(0x4c, 0x8000); // RESET
+  vec(0x4e, 0x8000); // IRQ/BRK
+  return rom;
+}
+
 /** CLI then spin: 58, 80 FE (BRA -2).
  *  CLI のあと、同じ場所を回り続ける: 58、80 FE（BRA -2）。 */
 const SPIN = [0x58, 0x80, 0xfe];
@@ -236,5 +275,24 @@ describe("LoROM SRAM mapping", () => {
     // この範囲を ROM としてデコードすると、SPIN[0]が読めてしまう。オープンバス
     // なら、最後にバスに乗った値が読める。
     expect(snes.bus.read(0x700000)).toBe(0x42);
+  });
+});
+
+describe("HiROM cartridges", () => {
+  it("maps banks $FE-$FF and their lower halves to ROM", () => {
+    const snes = new Snes(buildHiRom4MB());
+    // Lower halves of banks $FE and $FF hold ROM like the other HiROM banks.
+    // バンク $FE と $FF の下位半分には、ほかの HiROM バンクと同じく ROM がある。
+    expect(snes.bus.read(0xfd1234)).toBe(0x3d);
+    expect(snes.bus.read(0xfe1234)).toBe(0x3e);
+    expect(snes.bus.read(0xfe9234)).toBe(0xbe);
+    expect(snes.bus.read(0xff1234)).toBe(0x3f);
+    expect(snes.bus.read(0xff9234)).toBe(0xbf);
+    // peek sees the same ROM / peek からも同じ ROM が見える
+    expect(snes.peek(0xfe1234)).toBe(0x3e);
+    // $7E and $7F stay work RAM / $7E と $7F はワーク RAM のまま
+    snes.bus.write(0x7e1234, 0xaa);
+    expect(snes.bus.read(0x7e1234)).toBe(0xaa);
+    expect(snes.bus.read(0xfe1234)).toBe(0x3e);
   });
 });
