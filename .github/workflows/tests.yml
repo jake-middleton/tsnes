@@ -78,7 +78,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          # Not 22: it never frees the WebAssembly that gekko-jit.spec.ts generates,
+          # and runs out of memory at 4 GB. 24 stays below 0.5 GB.
+          # 22 は使えない。gekko-jit.spec.ts が生成する WebAssembly を解放せず、4 GB で
+          # メモリが足りなくなる。24 なら 0.5 GB 未満で済む。
+          node-version: 24
           cache: npm
       - run: npm ci
       - uses: actions/cache/restore@v4
