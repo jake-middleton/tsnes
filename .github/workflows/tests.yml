@@ -1,0 +1,105 @@
+# Run all tests for every pull request: when it is opened, and again after every
+# commit pushed to it. The result is shown at the bottom of the pull request.
+#
+# This is code by other people, so it gets nothing worth stealing: the token can
+# only read, and for pull requests from forks GitHub leaves out all secrets.
+# Don't change "pull_request" to "pull_request_target", which would undo that.
+#
+# すべてのプルリクエストで、全部のテストを実行する。プルリクエストが作られたとき
+# と、そこにコミットがプッシュされるたびに動く。結果はプルリクエストの下部に表示
+# される。
+#
+# 動かすのは他人のコードなので、盗まれて困るものは渡さない。トークンでできるのは
+# 読み取りだけで、フォークからのプルリクエストには、GitHub はシークレットを一切
+# 渡さない。"pull_request" を "pull_request_target" に変えると、この保護がなくなる
+# ので、変えないこと。
+name: Tests
+
+on:
+  pull_request:
+  # Also for main: a pull request can use the cache of main, but not that of
+  # another pull request. Without this, each would download the test ROMs again.
+  # main でも実行する。プルリクエストは main のキャッシュを使えるが、ほかのプル
+  # リクエストのキャッシュは使えない。これがないと、毎回テスト ROM をダウンロード
+  # し直すことになる。
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new commit makes the run for the one before it pointless.
+# 新しいコミットが来たら、その前のコミットのテストは中止する。
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # About 1.5 GB, and more than twice as much to download. So it is kept in a
+  # cache, which is renewed when one of the scripts changes.
+  # 約 1.5 GB。ダウンロードする量はその 2 倍以上ある。そのためキャッシュに保存し、
+  # スクリプトのどれかが変わったときに作り直す。
+  roms:
+    name: Test ROMs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: roms
+          key: test-roms-${{ hashFiles('scripts/download-*.sh') }}
+          lookup-only: true
+      # The N64 script goes on without nemu64-test if there is no build of it. Here
+      # that is an error, or the cache would stay without it.
+      # N64 用のスクリプトは、nemu64-test のビルドがなければ、それなしで先へ進む。
+      # ここではエラーにする。そうしないと、それが欠けたキャッシュが残ってしまう。
+      - name: Download
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          for script in scripts/download-*.sh; do bash "$script"; done
+          test -s roms/n64-tests/n64-systemtest.z64
+
+  # Four machines, each with a quarter of the test files.
+  # 4 台のマシンで、テストのファイルを 4 分の 1 ずつ実行する。
+  test:
+    name: Part ${{ matrix.part }} of 4
+    needs: roms
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false # show all failures, not only the first / 最初の失敗だけでなく、すべて見せる
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # Not 22: it never frees the WebAssembly that gekko-jit.spec.ts generates,
+          # and runs out of memory at 4 GB. 24 stays below 0.5 GB.
+          # 22 は使えない。gekko-jit.spec.ts が生成する WebAssembly を解放せず、4 GB で
+          # メモリが足りなくなる。24 なら 0.5 GB 未満で済む。
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache/restore@v4
+        with:
+          path: roms
+          key: test-roms-${{ hashFiles('scripts/download-*.sh') }}
+          fail-on-cache-miss: true
+      - run: >
+          npx vitest run --shard=${{ matrix.part }}/4
+          --reporter=default --reporter=./tests/skipped-reporter.ts
+
+  # One result for all parts.
+  # すべての部分をまとめた結果。
+  result:
+    name: All tests
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.test.result }}" = success

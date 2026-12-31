@@ -40,7 +40,7 @@ and wrote down what they found: see [Credits](#credits).
 
 ## Quick start
 
-Needs Node 22 or newer.
+Needs Node 22 or newer, and Node 24 or newer for the tests.
 
 ```sh
 npm install
@@ -63,6 +63,9 @@ npm test                        # about 3,900 tests, no browser needed
 ```
 
 The GameCube's tests need no downloads.
+
+GitHub runs all of them for every pull request, and again after each commit to
+it: [tests.yml](.github/workflows/tests.yml).
 
 ## Features
 

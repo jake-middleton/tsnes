@@ -36,7 +36,9 @@ export -f fetch; export BASE
 # 1 回の問い合わせで、リポジトリの全ファイルの一覧が得られる。ビルド済みの ROM の
 # うち、テスト（CPUTest、RSPTest、RDPTest など）と、簡単な HelloWorld の ROM を、
 # パスを変えずに保存する。
-TREE=$(curl -fsSL --retry 3 \
+# With GITHUB_TOKEN set, as in GitHub Actions, the API allows more requests.
+# GITHUB_TOKEN があると（GitHub Actions など）、API に送れるリクエストが増える。
+TREE=$(curl -fsSL --retry 3 ${GITHUB_TOKEN:+-H "Authorization: Bearer $GITHUB_TOKEN"} \
   "https://api.github.com/repos/PeterLemon/N64/git/trees/master?recursive=1")
 echo "$TREE" \
   | grep -o '"path": "[^"]*\.N64"' \
@@ -59,7 +61,7 @@ echo "n64 test roms: $(find roms/n64-tests -name '*.N64' | wc -l | tr -d ' ') im
 # ダウンロードしたものと照合する。
 ROM=roms/n64-tests/n64-systemtest.z64
 if [ ! -s "$ROM" ]; then
-  read -r ID SHA < <(curl -fsSL --retry 3 \
+  read -r ID SHA < <(curl -fsSL --retry 3 ${GITHUB_TOKEN:+-H "Authorization: Bearer $GITHUB_TOKEN"} \
     "https://api.github.com/repos/thelemmy/nemu64-test/actions/artifacts?name=n64-systemtest-base-z64&per_page=100" \
     | node -e '
       const { artifacts } = JSON.parse(require("fs").readFileSync(0, "utf8"));
