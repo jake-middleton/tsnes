@@ -241,18 +241,18 @@ export class W65816 {
 
   /**
    * The stack instructions that are new on the 65816
-   * (PEA/PEI/PER/PHD/PLD/JSL/RTL) ignore the page-1 limit of emulation mode
-   * while they execute. S moves linearly through bank 0 (after a push at
-   * S=$0100, the next one writes to $00FF), and its high byte goes back to $01
-   * only when the instruction finishes. The instructions from the 6502 wrap
-   * within the page. The boundary cases in SingleStepTests cover this
+   * (PEA/PEI/PER/PHD/PLD/JSL/RTL and JSR (abs,X)) ignore the page-1 limit of
+   * emulation mode while they execute. S moves linearly through bank 0 (after a
+   * push at S=$0100, the next one writes to $00FF), and its high byte goes back
+   * to $01 only when the instruction finishes. The instructions from the 6502
+   * wrap within the page. The boundary cases in SingleStepTests cover this
    * difference.
    *
-   * 65816 で新しく加わったスタック命令（PEA/PEI/PER/PHD/PLD/JSL/RTL）は、実行
-   * 中、エミュレーションモードの「スタックはページ 1 の中」という制限を無視
-   * する。S はバンク 0 の中をページで折り返さずに動き（S=$0100 で積んだ次は
-   * $00FF に書く）、命令が終わったときに初めて上位バイトが $01 に戻る。6502
-   * からある命令はページ内で折り返す。SingleStepTests の境界のケースは、この
+   * 65816 で新しく加わったスタック命令（PEA/PEI/PER/PHD/PLD/JSL/RTL と
+   * JSR (abs,X)）は、実行中、エミュレーションモードの「スタックはページ 1 の中」
+   * という制限を無視する。S はバンク 0 の中をページで折り返さずに動き（S=$0100 で
+   * 積んだ次は $00FF に書く）、命令が終わったときに初めて上位バイトが $01 に戻る。
+   * 6502 からある命令はページ内で折り返す。SingleStepTests の境界のケースは、この
    * 違いを調べている。
    */
   private push8Linear(v: number): void {
@@ -320,18 +320,15 @@ export class W65816 {
   }
 
   /**
-   * Direct-page pointer fetch. The page wrap for E mode with DL==0 applies only
-   * to the index addition (see amDirectIndexed). The pointer bytes themselves
-   * are read with plain 16-bit bank-0 arithmetic: a pointer at $xxFF reads its
-   * high byte from $xx+1:00. Some descriptions say otherwise, but the edge
-   * cases in SingleStepTests (e.g. "e1 e 8669", "d4 e 232") confirm this.
+   * Direct-page pointer fetch, with plain 16-bit arithmetic in bank 0: a pointer
+   * at $xxFF has its high byte at $xx+1:00. For PEI that also holds in emulation
+   * mode ("d4 e 232" in SingleStepTests). (d,x) differs there, see
+   * amIndexedIndirect.
    *
-   * ダイレクトページのポインタの読み込み。E モードで DL==0 のときのページ内の
-   * 折り返しは、インデックスの加算だけに適用される（amDirectIndexed を参照）。
-   * ポインタのバイトは、バンク 0 の中の普通の 16 ビット計算で読む。$xxFF にある
-   * ポインタの上位バイトは、$xx+1:00 から読まれる。これと違う説明も見かけるが、
-   * SingleStepTests の境界のケース（例: "e1 e 8669"、"d4 e 232"）で確かめ
-   * られる。
+   * ダイレクトページのポインタの読み込み。バンク 0 の中の普通の 16 ビット計算で、
+   * $xxFF にあるポインタの上位バイトは $xx+1:00 にある。PEI では、エミュレー
+   * ションモードでもそうなる（SingleStepTests の "d4 e 232"）。(d,x) だけは
+   * そこで動作が違う（amIndexedIndirect を参照）。
    */
   private dpPointer16(base: number): number {
     return this.readBank0_16(base);
@@ -346,18 +343,24 @@ export class W65816 {
     return ((this.dbr << 16) + ptr) & 0xffffff;
   }
 
-  /** (d,x) */
+  /** (d,x). In emulation mode with DL==0, all of it stays within the page, as on
+   *  the 6502: the index addition, and the pointer's high byte, which for a
+   *  pointer at $xxFF is at $xx00 ("e1 e 8669" in SingleStepTests).
+   *  (d,x)。エミュレーションモードで DL==0 なら、6502 と同じく、すべてがページ内に
+   *  収まる。インデックスの加算も、ポインタの上位バイトもそうで、$xxFF にある
+   *  ポインタの上位バイトは $xx00 にある（SingleStepTests の "e1 e 8669"）。 */
   private amIndexedIndirect(): number {
     const off = this.fetch();
     this.dpExtra();
     this.bus.idle(); // index add / インデックスの加算
-    let base: number;
+    let ptr: number;
     if (this.e && (this.d & 0xff) === 0) {
-      base = (this.d & 0xff00) | ((off + this.x) & 0xff);
+      const at = off + this.x;
+      ptr = this.bus.read(this.d | (at & 0xff));
+      ptr |= this.bus.read(this.d | ((at + 1) & 0xff)) << 8;
     } else {
-      base = (this.d + off + this.x) & 0xffff;
+      ptr = this.dpPointer16((this.d + off + this.x) & 0xffff);
     }
-    const ptr = this.dpPointer16(base);
     return ((this.dbr << 16) + ptr) & 0xffffff;
   }
 
@@ -1216,7 +1219,8 @@ export class W65816 {
       case 0xfc: { // JSR (abs,X): unusual, it pushes between its operand fetches
                    // JSR (abs,X): 変わった命令で、オペランドを読む途中で積む
         const lo = this.fetch();
-        this.push16(this.pc); // return address = last operand byte / 戻りアドレス = オペランドの最後のバイト
+        this.push16Linear(this.pc); // return address = last operand byte / 戻りアドレス = オペランドの最後のバイト
+        this.repinStack();
         const hi = this.bus.read((this.pbr << 16) | this.pc);
         this.bus.idle();
         const ptr = ((lo | (hi << 8)) + this.x) & 0xffff;

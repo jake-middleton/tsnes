@@ -13,9 +13,18 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-mkdir -p roms/65816/v1
 
-BASE="https://raw.githubusercontent.com/SingleStepTests/65816/main/v1"
+# A fixed commit, so that everybody tests against the same cases. Files of another
+# one are thrown away: some cases have been corrected over time.
+# 決まったコミットのものを使うので、誰が試しても同じ内容になる。別のコミットの
+# ファイルは捨てる。内容が後から訂正されたことがあるため。
+COMMIT=307c63f5673c8c6b861c52f71ddb89212a227480
+BASE="https://raw.githubusercontent.com/SingleStepTests/65816/$COMMIT/v1"
+if [ "$(cat roms/65816/commit 2>/dev/null)" != "$COMMIT" ]; then
+  rm -rf roms/65816/v1
+fi
+mkdir -p roms/65816/v1
+echo "$COMMIT" > roms/65816/commit
 
 fetch() {
   # Without this, a failed download would leave an empty file that counts as done.
