@@ -565,8 +565,17 @@ export class SBus implements Bus65816 {
     // 比較で再現する。
     this.autoJoy[0] = this.pads[0];
     this.autoJoy[1] = this.pads[1];
-    this.joyShift[0] = this.pads[0];
-    this.joyShift[1] = this.pads[1];
+    // All 16 buttons have now left the pads' shift registers. The next read of
+    // $4016 or $4017 gives the 17th bit: 1 from a standard pad, 0 from an empty
+    // port. Donkey Kong Country 2 checks this every frame, and ignores the
+    // buttons of a pad that answers 0. Here, both ports always have a pad.
+    // これで 16 個のボタンは、すべてパッドのシフトレジスタから出ている。次に
+    // $4016 や $4017 を読むと 17 ビット目が返る。標準のパッドなら 1、空のポート
+    // なら 0 である。スーパードンキーコング 2 は毎フレームこれを確かめ、0 を返した
+    // パッドのボタンを無視する。ここでは、両方のポートに常にパッドがつながって
+    // いる。
+    this.joyShift[0] = 0xffff;
+    this.joyShift[1] = 0xffff;
     this.autoJoyBusyUntil = this.master + 4224;
   }
 

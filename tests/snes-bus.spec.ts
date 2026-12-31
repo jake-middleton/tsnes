@@ -170,6 +170,20 @@ describe("SNES S-bus", () => {
     expect(word).toBe(SnesButton.A | SnesButton.Start | SnesButton.Left);
   });
 
+  it("after the automatic read, $4016/$4017 say that a pad is plugged in", () => {
+    // The automatic read has taken all 16 buttons, so the next bit is the 17th,
+    // which is 1 for a pad and 0 for an empty port. It must not be a button:
+    // the first one is B, which isn't held here.
+    // 自動読み取りで 16 個のボタンはすべて読まれているので、次のビットは 17
+    // ビット目で、パッドなら 1、空のポートなら 0 になる。ボタンの値が返っては
+    // いけない。最初のボタンは B で、ここでは押されていない。
+    snes.setButtons(0, SnesButton.Right);
+    snes.bus.write(0x4200, 0x01); // auto-joypad on / 自動読み取りを有効にする
+    runMasters(snes, MASTERS_PER_LINE * LINES_PER_FRAME * 2);
+    expect(snes.bus.read(0x4016) & 1).toBe(1);
+    expect(snes.bus.read(0x4017) & 1).toBe(1);
+  });
+
   it("WRAM data port wraps its 17-bit address", () => {
     snes.bus.write(0x2181, 0xff);
     snes.bus.write(0x2182, 0xff);
