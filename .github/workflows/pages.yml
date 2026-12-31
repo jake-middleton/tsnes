@@ -75,8 +75,16 @@ jobs:
               echo "::warning::$branch could not be built, so it is not published"
           done
       - uses: actions/configure-pages@v5
+      # Running a job again keeps what earlier attempts uploaded, and the
+      # deployment stops if two artifacts have the same name. So the name
+      # contains the number of the attempt.
+      # 再実行しても、前の試行でアップロードしたものは残る。同じ名前の
+      # アーティファクトが 2 つあると公開が止まるので、名前に試行の番号を入れる。
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: dist
       - id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
