@@ -27,6 +27,8 @@ npx vitest run tests/n64     # パスにこの文字列を含むファイルだ�
 
 テストにはダウンロードが必要です。`npm run download-roms`（NES）、`download-65816`、`download-spc700`、`download-snes-tests`（SNES）、`download-n64-tests`（N64）、`download-gameboy-tests`（ゲームボーイ）、`download-arm7tdmi`、`download-gba-tests`（ゲームボーイアドバンス）を使います。ゲームキューブのテストには必要ありません。**必要なファイルがないテストは自動的に飛ばされます。** 飛ばされたテストがあるなら、全体が成功していても、その部分については何の証明にもなりません。
 
+プルリクエストごとに、GitHub がすべてのテストを実行します（`.github/workflows/tests.yml`）。飛ばされたテストがあると、この実行は失敗します。例外は、`tests/skipped-reporter.ts` に理由とともに載せたものだけです。`scripts/download-*.sh` という名前のダウンロード用スクリプトを追加すると、自動的に使われます。
+
 デバッグ用のツール:
 
 ```sh

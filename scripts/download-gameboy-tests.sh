@@ -40,6 +40,9 @@ fi
 BASE="https://raw.githubusercontent.com/SingleStepTests/sm83/main/v1"
 
 fetch() {
+  # Without this, a failed download would leave an empty file that counts as done.
+  # これがないと、ダウンロードに失敗したとき、空のファイルが完了扱いで残る。
+  set -o pipefail
   local out="roms/sm83/v1/$1.gz"
   [ -s "$out" ] && return 0
   curl -fsSL --retry 3 "$BASE/${1// /%20}" | gzip -1 > "$out.tmp" && mv "$out.tmp" "$out"
